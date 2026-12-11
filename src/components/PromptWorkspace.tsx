@@ -19,6 +19,7 @@ import {
   getOptionalFilledCount,
   getRequiredProgress,
   getResolvedIndustry,
+  isAiTasksComplete,
 } from "@/lib/prompt-generator";
 import { PromptPreview } from "@/components/PromptPreview";
 import { LauncherSelect } from "@/components/ui/LauncherSelect";
@@ -76,6 +77,7 @@ const BLOCKERS: BlockerOption[] = [
   "Hard decisions",
   "Skills gap",
   "Team resistance",
+  "Other",
 ];
 
 const AI_TASKS: AiTaskOption[] = [
@@ -88,6 +90,7 @@ const AI_TASKS: AiTaskOption[] = [
   "SOPs & docs",
   "Presentations",
   "Automating repeat work",
+  "Other",
 ];
 
 const OUTPUT_LANGUAGES: OutputLanguageOption[] = [
@@ -149,7 +152,7 @@ export function PromptWorkspace({
       !getResolvedIndustry(formData) ? t.missingLabels.industry : null,
       !formData.mainGoal.trim() ? t.missingLabels.mainGoal : null,
       !formData.biggestChallenge.trim() ? t.missingLabels.biggestChallenge : null,
-      formData.aiTasks.length === 0 ? t.missingLabels.aiTasks : null,
+      !isAiTasksComplete(formData) ? t.missingLabels.aiTasks : null,
       !formData.expectedOutcome.trim() ? t.missingLabels.expectedOutcome : null,
       !formData.aiExperienceLevel ? t.missingLabels.aiExperienceLevel : null,
     ] as (string | null)[]
@@ -410,6 +413,16 @@ export function PromptWorkspace({
                   );
                 })}
               </div>
+              {formData.aiTasks.includes("Other") && (
+                <AutoGrowTextarea
+                  minRows={1}
+                  maxRows={3}
+                  value={formData.aiTasksOther}
+                  onChange={(e) => updateField("aiTasksOther", e.target.value)}
+                  placeholder={t.fields.aiTasksOtherPlaceholder}
+                  className={textFieldClassName}
+                />
+              )}
             </div>
           </div>
 
@@ -475,6 +488,16 @@ export function PromptWorkspace({
                   );
                 })}
               </div>
+              {formData.aiTasks.includes("Other") && (
+                <AutoGrowTextarea
+                  minRows={1}
+                  maxRows={3}
+                  value={formData.aiTasksOther}
+                  onChange={(e) => updateField("aiTasksOther", e.target.value)}
+                  placeholder={t.fields.aiTasksOtherPlaceholder}
+                  className={textFieldClassName}
+                />
+              )}
             </div>
           </div>
 
@@ -541,6 +564,18 @@ export function PromptWorkspace({
                           </button>
                         ))}
                       </div>
+                      {formData.blockers.includes("Other") && (
+                        <AutoGrowTextarea
+                          minRows={1}
+                          maxRows={3}
+                          value={formData.blockersOther}
+                          onChange={(e) =>
+                            updateField("blockersOther", e.target.value)
+                          }
+                          placeholder={t.fields.blockersOtherPlaceholder}
+                          className={textFieldClassName}
+                        />
+                      )}
                     </div>
 
                     {/* Optional: Goals */}
@@ -579,6 +614,18 @@ export function PromptWorkspace({
                           </button>
                         ))}
                       </div>
+                      {formData.blockers.includes("Other") && (
+                        <AutoGrowTextarea
+                          minRows={1}
+                          maxRows={3}
+                          value={formData.blockersOther}
+                          onChange={(e) =>
+                            updateField("blockersOther", e.target.value)
+                          }
+                          placeholder={t.fields.blockersOtherPlaceholder}
+                          className={textFieldClassName}
+                        />
+                      )}
                     </div>
 
                     {/* Optional: Needs */}

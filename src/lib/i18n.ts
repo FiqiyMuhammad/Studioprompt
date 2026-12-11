@@ -106,7 +106,11 @@ export const TRANSLATIONS = {
         biggestChallengePlaceholder:
           "Apa yang paling memperlambat pekerjaanmu saat ini, dan kenapa?",
         blockers: "Hal yang sering menghambat",
+        blockersOtherPlaceholder:
+          "Tuliskan hambatan lainnya yang sering Anda hadapi...",
         aiTasks: "Tugas yang ingin dibantu AI * (pilih maks. 3)",
+        aiTasksOtherPlaceholder:
+          "Tuliskan tugas lainnya yang ingin dibantu AI...",
         workTools: "Tools yang dipakai di pekerjaan",
         workToolsPlaceholder:
           'cth. "Excel/Sheets, Google Workspace, Notion, SAP, WhatsApp"',
@@ -144,6 +148,7 @@ export const TRANSLATIONS = {
           "Hard decisions": "Keputusan sulit",
           "Skills gap": "Kesenjangan skill",
           "Team resistance": "Resistensi tim",
+          Other: "Lainnya",
         },
         aiTasks: {
           "Writing & emails": "Menulis & email",
@@ -155,6 +160,7 @@ export const TRANSLATIONS = {
           "SOPs & docs": "SOP & dokumen",
           Presentations: "Presentasi",
           "Automating repeat work": "Otomasi kerja berulang",
+          Other: "Lainnya",
         },
         aiExperienceDefs: {
           Beginner: "baru mencoba chatbot beberapa kali",
@@ -292,7 +298,10 @@ export const TRANSLATIONS = {
         biggestChallenge: "Biggest challenge right now *",
         biggestChallengePlaceholder: "What slows you down most, and why?",
         blockers: "What gets in the way",
+        blockersOtherPlaceholder: "Describe another blocker you face...",
         aiTasks: "Tasks you want AI help with * (pick up to 3)",
+        aiTasksOtherPlaceholder:
+          "Describe another task you want AI help with...",
         workTools: "Tools you use at work",
         workToolsPlaceholder:
           'e.g. "Excel/Sheets, Google Workspace, Notion, SAP, WhatsApp"',
@@ -330,6 +339,7 @@ export const TRANSLATIONS = {
           "Hard decisions": "Hard decisions",
           "Skills gap": "Skills gap",
           "Team resistance": "Team resistance",
+          Other: "Other",
         },
         aiTasks: {
           "Writing & emails": "Writing & emails",
@@ -341,6 +351,7 @@ export const TRANSLATIONS = {
           "SOPs & docs": "SOPs & docs",
           Presentations: "Presentations",
           "Automating repeat work": "Automating repeat work",
+          Other: "Other",
         },
         aiExperienceDefs: {
           Beginner: "tried a chatbot a few times",

@@ -19,7 +19,8 @@ export type BlockerOption =
   | "Unclear process"
   | "Hard decisions"
   | "Skills gap"
-  | "Team resistance";
+  | "Team resistance"
+  | "Other";
 
 export type AiTaskOption =
   | "Writing & emails"
@@ -30,7 +31,8 @@ export type AiTaskOption =
   | "Meeting notes"
   | "SOPs & docs"
   | "Presentations"
-  | "Automating repeat work";
+  | "Automating repeat work"
+  | "Other";
 
 export type OutputLanguageOption = "Bahasa Indonesia" | "English" | "Mixed";
 
@@ -58,9 +60,11 @@ export interface StudentFormInput {
   // 3. Challenges
   biggestChallenge: string;
   blockers: BlockerOption[];
+  blockersOther: string;
 
   // 4. Needs
   aiTasks: AiTaskOption[];
+  aiTasksOther: string;
   workTools: string;
 
   // 5. Expected outcomes

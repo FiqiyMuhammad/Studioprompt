@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Language } from "@/lib/i18n";
-import { buildAutoFilename, getResolvedIndustry } from "@/lib/prompt-generator";
+import {
+  buildAutoFilename,
+  getResolvedAiTasks,
+  getResolvedBlockers,
+  getResolvedIndustry,
+} from "@/lib/prompt-generator";
 import type { OutputLanguageOption, StudentFormInput } from "@/types/prompt";
 
 const SKILL_PATH = path.join(
@@ -121,10 +126,10 @@ export async function buildImprovePromptMessages(
     },
     challenges: {
       biggestChallenge: input.biggestChallenge.trim(),
-      blockers: input.blockers,
+      blockers: getResolvedBlockers(input),
     },
     needs: {
-      aiTasks: input.aiTasks,
+      aiTasks: getResolvedAiTasks(input),
       workTools: normalizeOptionalTools(input.workTools),
     },
     expectedOutcomes: {

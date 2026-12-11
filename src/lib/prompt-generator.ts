@@ -34,6 +34,30 @@ export function getResolvedIndustry(input: StudentFormInput): string {
   return input.industry;
 }
 
+function resolveListWithOther(items: string[], customText: string): string[] {
+  const custom = customText.trim();
+  return items
+    .map((item) => (item === "Other" ? custom : item))
+    .filter((item) => item.length > 0);
+}
+
+export function getResolvedAiTasks(input: StudentFormInput): string[] {
+  return resolveListWithOther(input.aiTasks, input.aiTasksOther ?? "");
+}
+
+export function getResolvedBlockers(input: StudentFormInput): string[] {
+  return resolveListWithOther(input.blockers, input.blockersOther ?? "");
+}
+
+export function isAiTasksComplete(input: StudentFormInput): boolean {
+  const resolved = getResolvedAiTasks(input);
+  return (
+    resolved.length > 0 &&
+    (!input.aiTasks.includes("Other") ||
+      (input.aiTasksOther ?? "").trim().length > 0)
+  );
+}
+
 export function getRequiredProgress(input: StudentFormInput): {
   completed: number;
   total: number;
@@ -45,7 +69,7 @@ export function getRequiredProgress(input: StudentFormInput): {
     industryValue.length > 0,
     input.mainGoal.trim().length > 0,
     input.biggestChallenge.trim().length > 0,
-    input.aiTasks.length > 0,
+    isAiTasksComplete(input),
     input.expectedOutcome.trim().length > 0,
     input.aiExperienceLevel.length > 0,
   ];
@@ -61,7 +85,7 @@ export function getOptionalFilledCount(input: StudentFormInput): number {
   const checks = [
     input.yearsOfExperience !== "",
     input.successMeasure.trim().length > 0,
-    input.blockers.length > 0,
+    getResolvedBlockers(input).length > 0,
     input.workTools.trim().length > 0,
     input.outputLanguage !== "",
   ];
