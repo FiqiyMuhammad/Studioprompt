@@ -488,16 +488,6 @@ export function PromptWorkspace({
                   );
                 })}
               </div>
-              {formData.aiTasks.includes("Other") && (
-                <AutoGrowTextarea
-                  minRows={1}
-                  maxRows={3}
-                  value={formData.aiTasksOther}
-                  onChange={(e) => updateField("aiTasksOther", e.target.value)}
-                  placeholder={t.fields.aiTasksOtherPlaceholder}
-                  className={textFieldClassName}
-                />
-              )}
             </div>
           </div>
 
@@ -564,18 +554,6 @@ export function PromptWorkspace({
                           </button>
                         ))}
                       </div>
-                      {formData.blockers.includes("Other") && (
-                        <AutoGrowTextarea
-                          minRows={1}
-                          maxRows={3}
-                          value={formData.blockersOther}
-                          onChange={(e) =>
-                            updateField("blockersOther", e.target.value)
-                          }
-                          placeholder={t.fields.blockersOtherPlaceholder}
-                          className={textFieldClassName}
-                        />
-                      )}
                     </div>
 
                     {/* Optional: Goals */}
