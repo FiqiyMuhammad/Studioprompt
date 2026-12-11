@@ -107,28 +107,34 @@ export function AuthView({
       });
     };
 
+    let active = true;
     const raf = requestAnimationFrame(computeTarget);
     window.addEventListener("resize", computeTarget);
+    window.addEventListener("scroll", computeTarget, { passive: true });
+    document.fonts?.ready
+      .then(() => {
+        if (active) computeTarget();
+      })
+      .catch(() => {});
 
     const travelTimer = setTimeout(() => {
+      computeTarget();
       setBackdropVisible(false);
       setLogoCentered(false);
     }, 1850);
 
     const landTimer = setTimeout(() => {
       setLogoLanded(true);
-    }, 2550);
-
-    const doneTimer = setTimeout(() => {
       setIntroActive(false);
-    }, 3200);
+    }, 2650);
 
     return () => {
+      active = false;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", computeTarget);
+      window.removeEventListener("scroll", computeTarget);
       clearTimeout(travelTimer);
       clearTimeout(landTimer);
-      clearTimeout(doneTimer);
     };
   }, [skipIntro]);
 
@@ -318,8 +324,8 @@ export function AuthView({
               alt="RevoU Logo"
               fill
               sizes="32px"
-              className={`object-contain transition-opacity duration-200 ${
-                introActive && !logoLanded ? "opacity-0" : "opacity-100"
+              className={`object-contain ${
+                introActive ? "opacity-0" : "opacity-100"
               }`}
               preload
             />
