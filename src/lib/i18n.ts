@@ -176,9 +176,9 @@ export const TRANSLATIONS = {
       copied: "Tersalin",
       generate: "Generate Prompt",
       generating: "Menyusun...",
-      generatingTitle: "Menyusun prompt personal dengan AI...",
+      generatingTitle: "Menyusun paket prompt (.md)...",
       generatingSubtitle:
-        "Mengolah peran, target, tantangan, dan guardrails ke format Markdown (.md).",
+        "Merapikan peran, tujuan, tantangan, dan instruksi ke format Markdown (.md).",
       emptyTitle: "Belum ada hasil prompt",
       emptyDescIncomplete:
         "Lengkapi 7 kolom wajib (*) di form, lalu klik Generate Prompt di atas.",
@@ -367,14 +367,14 @@ export const TRANSLATIONS = {
       copied: "Copied",
       generate: "Generate Prompt",
       generating: "Generating...",
-      generatingTitle: "Crafting your personalized prompt pack with AI...",
+      generatingTitle: "Building your prompt pack (.md)...",
       generatingSubtitle:
-        "Tailoring your role, goals, challenges, and guardrails into Markdown (.md).",
+        "Structuring your role, goals, challenges, and AI instructions into Markdown (.md).",
       emptyTitle: "No prompt generated yet",
       emptyDescIncomplete:
-        "Complete the 7 required fields (*) above, then click Generate Prompt to craft your .md file with AI.",
+        "Complete the 7 required fields (*) above, then click Generate Prompt to build your .md file.",
       emptyDescReady:
-        "All required fields are complete. Click Generate Prompt above to craft your tailored .md file with AI.",
+        "All required fields are complete. Click Generate Prompt above to build your tailored .md file.",
       outdatedHint:
         "Form changed — click Generate Prompt above to refresh the output.",
       generateError: "Unable to generate prompt. Please try again.",

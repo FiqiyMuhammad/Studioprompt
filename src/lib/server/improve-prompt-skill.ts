@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import type { Language } from "@/lib/i18n";
 import {
   buildAutoFilename,
@@ -7,28 +5,80 @@ import {
   getResolvedBlockers,
   getResolvedIndustry,
 } from "@/lib/prompt-generator";
-import type { OutputLanguageOption, StudentFormInput } from "@/types/prompt";
-
-const SKILL_PATH = path.join(
-  process.cwd(),
-  "skills",
-  "prompt-improver",
-  "SKILL.md"
-);
-
-let cachedSkillMarkdown: string | null = null;
-
-export interface ImprovePromptPayload {
-  systemPrompt: string;
-  userPrompt: string;
-  resolvedLanguage: OutputLanguageOption;
-  filename: string;
-}
+import type {
+  AiExperienceLevel,
+  OutputLanguageOption,
+  StudentFormInput,
+  YearsExperienceOption,
+} from "@/types/prompt";
 
 export interface GeneratePromptResult {
   markdown: string;
   filename: string;
-  provider: "gemini" | "openai" | "anthropic";
+  provider: "deterministic";
+}
+
+type LangKey = "id" | "en" | "mixed";
+
+const EXPERIENCE_LENS: Record<YearsExperienceOption, Record<LangKey, string>> = {
+  "<2": {
+    id: "pengalaman <2 tahun (fokus pada kebiasaan kerja solid, langkah praktis yang jelas, dan quick win cepat)",
+    en: "<2 years experience (focus on solid work habits, clear step-by-step execution, and immediate quick wins)",
+    mixed:
+      "pengalaman <2 tahun (fokus ke foundational habits, step-by-step execution yang jelas, dan quick win cepat)",
+  },
+  "2–5": {
+    id: "pengalaman 2–5 tahun (fokus memangkas pekerjaan manual berulang, mempercepat eksekusi harian, dan membangun alur kerja yang dapat diulang)",
+    en: "2–5 years experience (focus on eliminating repetitive manual bottlenecks, speeding daily work, and building repeatable workflows)",
+    mixed:
+      "pengalaman 2–5 tahun (fokus memangkas manual bottleneck, mempercepat daily execution, dan membangun repeatable workflow)",
+  },
+  "5–10": {
+    id: "pengalaman 5–10 tahun (fokus pada leverage lintas tim, kerangka review, prioritas, dan otomasi pekerjaan rutin)",
+    en: "5–10 years experience (focus on cross-team leverage, review gates, prioritization, and automating recurring operations)",
+    mixed:
+      "pengalaman 5–10 tahun (fokus ke cross-team leverage, review framework, prioritas, dan otomasi task rutin)",
+  },
+  "10+": {
+    id: "pengalaman 10+ tahun (fokus pada kualitas keputusan strategis, dampak KPI utama, penyelarasan tim, dan playbook operasional)",
+    en: "10+ years experience (focus on strategic tradeoffs, KPI impact, executive alignment, and team-wide playbooks)",
+    mixed:
+      "pengalaman 10+ tahun (fokus ke strategic tradeoffs, dampak KPI utama, alignment tim, dan scalable playbook)",
+  },
+};
+
+const AI_LEVEL_DEPTH: Record<AiExperienceLevel, Record<LangKey, string>> = {
+  Beginner: {
+    id: "Beginner (gunakan bahasa sederhana tanpa jargon teknis yang membingungkan, langkah jelas, dan pemeriksaan hasil yang mudah diikuti)",
+    en: "Beginner (use plain, jargon-free language, clear step-by-step actions, and straightforward validation checks)",
+    mixed:
+      "Beginner (gunakan bahasa yang simpel tanpa jargon rumit, langkah praktis yang jelas, dan validation check yang mudah diikuti)",
+  },
+  Intermediate: {
+    id: "Intermediate (langsung ke alur kerja terstruktur, penanganan edge case, dan checklist verifikasi manusia tanpa pengenalan dasar AI)",
+    en: "Intermediate (deliver a structured workflow, edge-case handling table, and human verification checklist without basic AI intros)",
+    mixed:
+      "Intermediate (langsung masuk ke structured workflow, tabel edge-case QC, dan human validation checklist tanpa teori dasar AI)",
+  },
+  Advanced: {
+    id: "Advanced (tekankan desain sistem modular, penanganan error ketat, handoff antar-tool/otomasi, dan tata kelola yang scalable)",
+    en: "Advanced (emphasize modular system architecture, strict error handling, tool/automation handoffs, and scalable governance)",
+    mixed:
+      "Advanced (tekankan modular system design, strict error handling, automation handoffs, dan scalable governance)",
+  },
+};
+
+function cleanInlineText(raw: string): string {
+  return raw.replace(/\s+/g, " ").trim();
+}
+
+function normalizeOptionalTools(raw: string): string | null {
+  const cleaned = cleanInlineText(raw);
+  if (!cleaned) return null;
+  if (/^(belum ada|tidak ada|ga ada|gak ada|none|n\/a|nil|-+)$/i.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
 }
 
 /**
@@ -44,30 +94,26 @@ export function resolvePromptOutputLanguage(
   return uiLang === "en" ? "English" : "Bahasa Indonesia";
 }
 
-function normalizeOptionalTools(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (/^(belum ada|tidak ada|ga ada|gak ada|none|n\/a|nil|-+)$/i.test(trimmed)) {
-    return null;
-  }
-  return trimmed;
+function toLangKey(resolvedLanguage: OutputLanguageOption): LangKey {
+  if (resolvedLanguage === "English") return "en";
+  if (resolvedLanguage === "Mixed") return "mixed";
+  return "id";
 }
 
 /**
- * Builds deterministic YAML frontmatter directly from verified form inputs so
- * metadata never drifts or suffers formatting errors.
+ * Builds deterministic YAML frontmatter directly from verified form inputs.
  */
 function buildDeterministicFrontmatter(
   input: StudentFormInput,
   resolvedLanguage: OutputLanguageOption,
   generatedDate: string
 ): string {
-  const safe = (val: string) => val.replace(/"/g, '\\"').trim();
+  const safe = (val: string) => cleanInlineText(val).replace(/"/g, '\\"');
   const industry = getResolvedIndustry(input);
   const languageMode =
     resolvedLanguage === "Mixed" ? "Mixed (ID + EN)" : resolvedLanguage;
 
-  const lines = [
+  return [
     `---`,
     `role: "${safe(input.currentRole)}"`,
     `industry: "${safe(industry)}"`,
@@ -79,317 +125,219 @@ function buildDeterministicFrontmatter(
     `language_mode: "${safe(languageMode)}"`,
     `generated_at: "${generatedDate}"`,
     `---`,
-  ];
-  return lines.join("\n");
+  ].join("\n");
 }
 
-/**
- * Loads the silent backend prompt-improver SKILL.md used to guide LLM generation.
- */
-export async function loadImprovePromptSkill(): Promise<string> {
-  if (process.env.NODE_ENV === "production" && cachedSkillMarkdown) {
-    return cachedSkillMarkdown;
-  }
+function buildEnglishPromptBody(params: {
+  role: string;
+  industry: string;
+  experienceClause: string | null;
+  aiDepth: string;
+  goal: string;
+  successMeasure: string | null;
+  challenge: string;
+  blockersText: string | null;
+  tasksText: string;
+  toolsText: string | null;
+  expectedOutcome: string;
+}): string {
+  const {
+    role,
+    industry,
+    experienceClause,
+    aiDepth,
+    goal,
+    successMeasure,
+    challenge,
+    blockersText,
+    tasksText,
+    toolsText,
+    expectedOutcome,
+  } = params;
 
-  const rawSkill = await readFile(SKILL_PATH, "utf8");
-  const trimmed = rawSkill.trim();
-  if (process.env.NODE_ENV === "production") {
-    cachedSkillMarkdown = trimmed;
-  }
-  return trimmed;
-}
+  const senioritySummary = experienceClause
+    ? ` with ${experienceClause}`
+    : "";
+  const toolsSummary = toolsText
+    ? `Current tools: ${toolsText}.`
+    : "Current tools: none specified yet (recommend realistic starter tools from scratch).";
+  const measureLine = successMeasure
+    ? ` Measure of success: ${successMeasure}.`
+    : "";
+  const blockersLine = blockersText
+    ? ` Recurring blockers: ${blockersText}.`
+    : "";
 
-/**
- * Builds the system + user prompt payload so backend endpoints automatically
- * run the prompt-improver skill without exposing any toggle on the frontend.
- */
-export async function buildImprovePromptMessages(
-  input: StudentFormInput,
-  uiLang: Language = "id"
-): Promise<ImprovePromptPayload> {
-  const systemPrompt = await loadImprovePromptSkill();
-  const resolvedLanguage = resolvePromptOutputLanguage(input, uiLang);
-  const resolvedIndustry = getResolvedIndustry(input);
-  const generatedDate = new Date().toISOString().split("T")[0];
-
-  const normalizedContext = {
-    generatedAt: generatedDate,
-    resolvedLanguage,
-    background: {
-      currentRole: input.currentRole.trim(),
-      industry: resolvedIndustry,
-      yearsOfExperience: input.yearsOfExperience || null,
-    },
-    goals: {
-      mainGoal: input.mainGoal.trim(),
-      successMeasure: input.successMeasure.trim() || null,
-    },
-    challenges: {
-      biggestChallenge: input.biggestChallenge.trim(),
-      blockers: getResolvedBlockers(input),
-    },
-    needs: {
-      aiTasks: getResolvedAiTasks(input),
-      workTools: normalizeOptionalTools(input.workTools),
-    },
-    expectedOutcomes: {
-      expectedOutcome: input.expectedOutcome.trim(),
-      outputLanguage: resolvedLanguage,
-    },
-    aiExperience: {
-      aiExperienceLevel: input.aiExperienceLevel,
-    },
-  };
-
-  const userPrompt = [
-    `Follow the Locked Output Skeleton in SKILL.md strictly in "${resolvedLanguage}" (320-520 words, no YAML frontmatter, start with "# ").`,
-    `Note: if writing in English or Mixed, localize all headings and instructions naturally into "${resolvedLanguage}". Do NOT solve the task here, NEVER allow the target AI to ask clarifying questions, and NEVER ask the target AI to generate another prompt/prompt template—the user must get a realistic workplace case + story walkthrough + usable tools + final working solution directly.`,
+  return [
+    `# ${role} (${industry}): ${goal}`,
     ``,
-    "```json",
-    JSON.stringify(normalizedContext),
+    `## 1. Context & Mindset Anchor`,
+    `- **Persona & Calibration:** ${role} in ${industry}${senioritySummary}; AI experience calibrated to ${aiDepth}.`,
+    `- **Goal & Challenge:** Main goal is "${goal}"${successMeasure ? ` (success indicator: "${successMeasure}")` : ""}. Core challenge: "${challenge}"${blockersText ? `; blockers: ${blockersText}` : ""}.`,
+    `- **Focus & Tool Stack:** Priority AI tasks cover ${tasksText}. ${toolsSummary} Expected deliverable: "${expectedOutcome}".`,
+    ``,
+    `## 2. Master Prompt (Ready to Paste to Your AI)`,
+    "```text",
+    `Act as a senior AI Workflow Strategist & Operations Practitioner specializing in ${industry}. I work as a ${role} in ${industry}${senioritySummary}, at an AI experience level of ${aiDepth}.`,
+    ``,
+    `My context:`,
+    `- Main goal: ${goal}.${measureLine}`,
+    `- Biggest challenge: ${challenge}.${blockersLine}`,
+    `- Priority tasks I want help with: ${tasksText}.`,
+    `- ${toolsSummary}`,
+    `- Target deliverable I want to end up with: ${expectedOutcome}.`,
+    ``,
+    `ONE-SHOT FINAL EXECUTION RULE:`,
+    `Execute immediately in ONE complete, well-structured response in English. Do NOT ask clarifying, warm-up, or confirmation questions, do NOT wait for my reply, and do NOT output sub-prompts or reusable prompt templates asking me to prompt again. Deliver the final actionable solution directly covering all 6 sections below:`,
+    ``,
+    `1. Mindset Insight & Program Purpose: Explain why solving this manual bottleneck matters right now for a ${role} at my experience level, present a Hidden Risk/Cost table if staying manual, compare BEFORE vs AFTER workflow, and define measurable success indicators (explicitly noting targets must be validated against real operational data, not assumed upfront).`,
+    `2. Real-World Workplace Case & Story Walkthrough: Create 1 realistic illustrative workplace scenario common in ${industry} for a ${role} (clearly labeled as an illustrative scenario, never fabricated company data). Walk through it end-to-end like a short workday story: raw input/problem arrives -> real tool opened -> AI step executed -> how I catch an anomaly at the human review gate -> final output delivered in real work.`,
+    `3. Practical Tool Options (3–5 Options): Recommend 3–5 genuinely usable, real-world tools/workflows built around ${toolsText ? `my current tools (${toolsText}) plus optional practical complementary tools` : "accessible starter tools from scratch"}. Compare implementation effort, pros, cons, and license/cost caveats; highlight #1 Quick Win (try today) and a Starter Stack (Input -> AI -> Output).`,
+    `4. Workflow Flowchart: Connect directly to the story walkthrough using numbered steps plus a valid Mermaid flowchart TD diagram (Input -> Data Prep -> AI Process -> Human Review with Valid/Invalid loop -> Final Output), reinforcing that humans keep final decision control.`,
+    `5. Final Deliverable (${expectedOutcome}): Directly build the complete ready-to-use solution for "${expectedOutcome}" calibrated to ${aiDepth} — NO follow-up prompts to copy-paste again. Include concrete output structure/skeleton, folder or input schema labeled as dummy example, ready-to-apply rules/formulas/SOPs, an Edge Cases & Quality Control table, and a Human Validation Checklist.`,
+    `6. 3-Phase Roadmap & Governance: Lay out Phase 1 Quick Win (Day 1) -> Phase 2 Standardization (Week 1) -> Phase 3 Workflow Automation, plus practical privacy & governance rules (anonymise PII/confidential data, test with dummy data first, and never rely solely on AI for high-stakes decisions).`,
+    ``,
+    `Guardrails: Never invent statistics, company facts, or software pricing/licenses; separate verified facts from explicit assumptions clearly; flag where real user data is required before acting.`,
     "```",
   ].join("\n");
-
-  return {
-    systemPrompt,
-    userPrompt,
-    resolvedLanguage,
-    filename: buildAutoFilename(input),
-  };
 }
 
-function stripOuterMarkdownFence(raw: string): string {
-  const trimmed = raw.trim();
-  const match = trimmed.match(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i);
-  return match ? match[1].trim() : trimmed;
+function buildIndonesianPromptBody(params: {
+  isMixed: boolean;
+  role: string;
+  industry: string;
+  experienceClause: string | null;
+  aiDepth: string;
+  goal: string;
+  successMeasure: string | null;
+  challenge: string;
+  blockersText: string | null;
+  tasksText: string;
+  toolsText: string | null;
+  expectedOutcome: string;
+}): string {
+  const {
+    isMixed,
+    role,
+    industry,
+    experienceClause,
+    aiDepth,
+    goal,
+    successMeasure,
+    challenge,
+    blockersText,
+    tasksText,
+    toolsText,
+    expectedOutcome,
+  } = params;
+
+  const senioritySummary = experienceClause
+    ? ` dengan ${experienceClause}`
+    : "";
+  const toolsSummary = toolsText
+    ? `Tools yang dipakai saat ini: ${toolsText}.`
+    : "Tools saat ini belum tersedia (rekomendasikan starter tools yang realistis dari nol).";
+  const measureLine = successMeasure
+    ? ` Indikator keberhasilan: ${successMeasure}.`
+    : "";
+  const blockersLine = blockersText
+    ? ` Hambatan yang sering muncul: ${blockersText}.`
+    : "";
+  const langInstruction = isMixed
+    ? "campuran Bahasa Indonesia yang natural dengan istilah teknis Bahasa Inggris yang relevan"
+    : "Bahasa Indonesia yang jelas, terstruktur, dan langsung aplikatif";
+
+  return [
+    `# ${role} (${industry}): ${goal}`,
+    ``,
+    `## 1. Konteks & Jangkar Pola Pikir`,
+    `- **Persona & Kalibrasi:** ${role} di industri ${industry}${senioritySummary}; level AI dikalibrasi untuk ${aiDepth}.`,
+    `- **Tujuan & Tantangan:** Target utama adalah "${goal}"${successMeasure ? ` (indikator keberhasilan: "${successMeasure}")` : ""}. Tantangan terbesar: "${challenge}"${blockersText ? `; penghambat utama: ${blockersText}` : ""}.`,
+    `- **Fokus & Tools:** Prioritas tugas AI mencakup ${tasksText}. ${toolsSummary} Hasil akhir yang dituju: "${expectedOutcome}".`,
+    ``,
+    `## 2. Master Prompt (Siap Tempel ke AI Pilihan Anda)`,
+    "```text",
+    `Bertindaklah sebagai senior AI Workflow Strategist & praktisi operasional yang ahli di industri ${industry}. Saya bekerja sebagai ${role} di industri ${industry}${senioritySummary}, dengan level pengalaman AI ${aiDepth}.`,
+    ``,
+    `Konteks saya:`,
+    `- Target utama: ${goal}.${measureLine}`,
+    `- Tantangan terbesar saat ini: ${challenge}.${blockersLine}`,
+    `- Tugas prioritas yang ingin dibantu AI: ${tasksText}.`,
+    `- ${toolsSummary}`,
+    `- Hasil final yang ingin saya dapatkan: ${expectedOutcome}.`,
+    ``,
+    `PERINTAH EKSEKUSI FINAL SATU KALI:`,
+    `Langsung eksekusi sekarang dalam SATU respons lengkap menggunakan ${langInstruction}. DILARANG mengajukan pertanyaan klarifikasi, pemanasan, atau menunggu konfirmasi saya, dan DILARANG menghasilkan prompt baru atau template prompt yang menyuruh saya mengirim prompt ulang. Berikan langsung hasil final yang lengkap mencakup seluruh 6 bagian berikut:`,
+    ``,
+    `1. Insight Mindset & Tujuan Program: jelaskan urgensi mengatasi bottleneck manual ini untuk peran ${role} pada level pengalaman saya, sajikan tabel Risiko/Biaya Tersembunyi jika tetap manual, bandingkan alur BEFORE vs AFTER, dan tetapkan indikator keberhasilan terukur (catatan: target harus diuji pada data aktual, bukan diasumsikan sejak awal).`,
+    `2. Kasus Nyata Dunia Kerja & Story Walkthrough: ciptakan 1 skenario kasus kerja yang sangat realistis dan sering terjadi pada peran ${role} di industri ${industry} (beri label jelas sebagai skenario ilustratif, bukan data perusahaan nyata). Sambungkan menjadi walkthrough berurutan bergaya cerita ringan dari awal hingga akhir: data/masalah datang -> tool nyata yang dibuka -> proses AI dijalankan -> cara saya mengecek anomali di human review gate -> hasil akhir dipakai dalam pekerjaan nyata.`,
+    `3. Opsi Tools Nyata (3–5 Opsi): rekomendasikan 3–5 tools atau alur kerja AI yang benar-benar bisa dipakai sehari-hari, bertumpu pada ${toolsText ? `tools saya saat ini (${toolsText}) ditambah rekomendasi tool baru pelengkap yang opsional & realistis` : "starter tools yang mudah diakses dari nol"}. Bandingkan tingkat usaha, pro, kontra, serta batasan lisensi/biaya; sorot #1 Quick Win (bisa dicoba hari ini) dan Starter Stack (Input -> AI -> Output).`,
+    `4. Flowchart Workflow: hubungkan langsung dengan cerita walkthrough di atas lewat langkah bernomor serta diagram Mermaid flowchart TD (Input -> Persiapan Data -> Proses AI -> Review Manusia dengan loop Valid/Tidak Valid -> Output Akhir), dengan penegasan kontrol keputusan tetap di tangan manusia.`,
+    `5. Hasil Final (${expectedOutcome}): langsung berikan solusi/hasil final siap pakai untuk "${expectedOutcome}" sesuai kalibrasi ${aiDepth} — tanpa menyuruh saya copy-paste prompt tambahan lagi. Sertakan kerangka output final, struktur folder/skema input berlabel contoh dummy, aturan/formula/SOP siap pakai, tabel Edge Cases & Quality Control, serta Human Validation Checklist.`,
+    `6. Roadmap 3 Fase & Governance: susun Phase 1 Quick Win (Hari 1) -> Phase 2 Standardisasi (Minggu 1) -> Phase 3 Workflow Automation, ditambah aturan privasi & tata kelola (anonimkan PII/data rahasia, uji dengan data dummy lebih dulu, dan jangan jadikan AI penentu tunggal keputusan berisiko tinggi).`,
+    ``,
+    `Guardrails: jangan mengarang statistik, fakta perusahaan, atau harga/lisensi; bedakan fakta vs asumsi secara eksplisit; tandai data apa yang perlu disiapkan pengguna sebelum eksekusi nyata.`,
+    "```",
+  ].join("\n");
 }
 
 /**
- * Enforces the locked 2-section Markdown contract:
- * 1. Removes any stray outer fences or LLM-invented frontmatter.
- * 2. Slices cleanly after the Section 2 Master Prompt closing fence so extra
- *    unwanted sections/chatter never leak through.
- * 3. Verifies structural validity and prepends deterministic YAML frontmatter.
+ * Generates a deterministic, systematically structured Markdown (.md) prompt pack
+ * cleanly in JavaScript without calling external LLM APIs. Only the participant's
+ * form entries change the inserted context while keeping the instruction notice uniform.
  */
-function enforceOutputContract(
-  raw: string,
+export async function generateImprovedPrompt(
   input: StudentFormInput,
-  resolvedLanguage: OutputLanguageOption
-): string {
-  let body = stripOuterMarkdownFence(raw);
-  body = body.replace(/^---\s*\n[\s\S]*?\n---\s*\n+/, "").trim();
-
-  const headingIdx = body.search(/^#\s+/m);
-  if (headingIdx > 0) {
-    body = body.slice(headingIdx).trim();
-  }
-
-  const lines = body.split("\n");
-  let insideMasterFence = false;
-  let passedSection2 = false;
-  let closingFenceLine = -1;
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (/^##\s*2\./.test(line)) {
-      passedSection2 = true;
-      continue;
-    }
-    if (passedSection2 && line.startsWith("```")) {
-      if (!insideMasterFence) {
-        insideMasterFence = true;
-      } else {
-        closingFenceLine = i;
-        break;
-      }
-    }
-  }
-
-  if (closingFenceLine > 0) {
-    body = lines.slice(0, closingFenceLine + 1).join("\n").trim();
-  }
-
-  if (!/^#\s+\S+/m.test(body) || closingFenceLine < 0) {
-    throw new Error("Generated output deviated from the required Markdown structure.");
-  }
-
+  uiLang: Language = "id"
+): Promise<GeneratePromptResult> {
+  const resolvedLanguage = resolvePromptOutputLanguage(input, uiLang);
+  const langKey = toLangKey(resolvedLanguage);
   const generatedDate = new Date().toISOString().split("T")[0];
+
+  const role = cleanInlineText(input.currentRole);
+  const industry = cleanInlineText(getResolvedIndustry(input));
+  const experienceClause = input.yearsOfExperience
+    ? EXPERIENCE_LENS[input.yearsOfExperience][langKey]
+    : null;
+  const aiDepth = AI_LEVEL_DEPTH[input.aiExperienceLevel][langKey];
+  const goal = cleanInlineText(input.mainGoal);
+  const successMeasure = cleanInlineText(input.successMeasure) || null;
+  const challenge = cleanInlineText(input.biggestChallenge);
+  const resolvedBlockers = getResolvedBlockers(input).map(cleanInlineText);
+  const blockersText =
+    resolvedBlockers.length > 0 ? resolvedBlockers.join(", ") : null;
+  const tasksText = getResolvedAiTasks(input).map(cleanInlineText).join(", ");
+  const toolsText = normalizeOptionalTools(input.workTools);
+  const expectedOutcome = cleanInlineText(input.expectedOutcome);
+
   const frontmatter = buildDeterministicFrontmatter(
     input,
     resolvedLanguage,
     generatedDate
   );
 
-  return `${frontmatter}\n\n${body}`;
-}
-
-async function callGemini(systemPrompt: string, userPrompt: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent?key=${encodeURIComponent(apiKey || "")}`;
-
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 1100 },
-    }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 240)}`);
-  }
-
-  const data = (await res.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-    }>;
-  };
-  const text = data.candidates?.[0]?.content?.parts
-    ?.map((p) => p.text ?? "")
-    .join("")
-    .trim();
-
-  if (!text) {
-    throw new Error("Gemini API returned empty content.");
-  }
-  return stripOuterMarkdownFence(text);
-}
-
-async function callOpenAiCompatible(
-  systemPrompt: string,
-  userPrompt: string
-): Promise<string> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  const baseUrl = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(
-    /\/+$/,
-    ""
-  );
-  const isOpenRouter = baseUrl.includes("openrouter.ai");
-  const model =
-    process.env.OPENAI_MODEL ||
-    (isOpenRouter ? "deepseek/deepseek-v4.1-flash" : "gpt-4o-mini");
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${apiKey}`,
-  };
-  if (isOpenRouter) {
-    headers["X-Title"] = "RevoU Prompt Studio";
-    headers["HTTP-Referer"] =
-      process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  }
-
-  const requestBody: Record<string, unknown> = {
-    model,
-    temperature: 0.2,
-    max_tokens: 1100,
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userPrompt },
-    ],
+  const params = {
+    role,
+    industry,
+    experienceClause,
+    aiDepth,
+    goal,
+    successMeasure,
+    challenge,
+    blockersText,
+    tasksText,
+    toolsText,
+    expectedOutcome,
   };
 
-  if (isOpenRouter) {
-    requestBody.reasoning = { enabled: false };
-  }
+  const body =
+    langKey === "en"
+      ? buildEnglishPromptBody(params)
+      : buildIndonesianPromptBody({ ...params, isMixed: langKey === "mixed" });
 
-  const res = await fetch(`${baseUrl}/chat/completions`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(requestBody),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`OpenAI API error (${res.status}): ${errText.slice(0, 240)}`);
-  }
-
-  const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+  return {
+    markdown: `${frontmatter}\n\n${body}`,
+    filename: buildAutoFilename(input),
+    provider: "deterministic",
   };
-  const text = data.choices?.[0]?.message?.content?.trim();
-  if (!text) {
-    throw new Error("OpenAI API returned empty content.");
-  }
-  return stripOuterMarkdownFence(text);
-}
-
-async function callAnthropic(systemPrompt: string, userPrompt: string): Promise<string> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  const model = process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-latest";
-
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey || "",
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 1100,
-      temperature: 0.2,
-      system: systemPrompt,
-      messages: [{ role: "user", content: userPrompt }],
-    }),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Anthropic API error (${res.status}): ${errText.slice(0, 240)}`);
-  }
-
-  const data = (await res.json()) as {
-    content?: Array<{ type?: string; text?: string }>;
-  };
-  const text = data.content
-    ?.filter((b) => b.type === "text")
-    .map((b) => b.text ?? "")
-    .join("\n")
-    .trim();
-
-  if (!text) {
-    throw new Error("Anthropic API returned empty content.");
-  }
-  return stripOuterMarkdownFence(text);
-}
-
-/**
- * Generates an improved Markdown (.md) prompt pack using the silent
- * prompt-improver SKILL.md rules and the configured LLM provider.
- */
-export async function generateImprovedPrompt(
-  input: StudentFormInput,
-  uiLang: Language = "id"
-): Promise<GeneratePromptResult> {
-  const { systemPrompt, userPrompt, resolvedLanguage, filename } =
-    await buildImprovePromptMessages(input, uiLang);
-
-  const finalize = (rawMarkdown: string) =>
-    enforceOutputContract(rawMarkdown, input, resolvedLanguage);
-
-  if (process.env.GEMINI_API_KEY) {
-    const raw = await callGemini(systemPrompt, userPrompt);
-    return { markdown: finalize(raw), filename, provider: "gemini" };
-  }
-
-  if (process.env.OPENAI_API_KEY) {
-    const raw = await callOpenAiCompatible(systemPrompt, userPrompt);
-    return { markdown: finalize(raw), filename, provider: "openai" };
-  }
-
-  if (process.env.ANTHROPIC_API_KEY) {
-    const raw = await callAnthropic(systemPrompt, userPrompt);
-    return { markdown: finalize(raw), filename, provider: "anthropic" };
-  }
-
-  throw new Error(
-    "AI prompt generator is not configured. Missing API key in server environment."
-  );
 }

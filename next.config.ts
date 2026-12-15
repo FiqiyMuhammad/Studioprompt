@@ -4,9 +4,6 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  outputFileTracingIncludes: {
-    "/api/prompts/generate": ["skills/**/*"],
-  },
   turbopack: {
     rules: {
       "*.css": {
