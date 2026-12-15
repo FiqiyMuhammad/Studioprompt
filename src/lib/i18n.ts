@@ -43,7 +43,7 @@ export const TRANSLATIONS = {
         workflowSteps: [
           "1. Isi 7 kolom wajib (~3 menit)",
           "2. Tambah detail opsional",
-          "3. Unduh file prompt .md",
+          "3. Unduh atau salin prompt",
           "4. Tempel ke AI pilihanmu",
         ],
         tipsTitle: "Tips Mengisi Form",
@@ -70,7 +70,7 @@ export const TRANSLATIONS = {
       reset: "Reset",
       optionalToggleOpen: "Tambah detail agar prompt lebih akurat (opsional)",
       optionalToggleClose: "Sembunyikan detail opsional",
-      requiredHint: "Lengkapi kolom wajib (*) untuk mengunduh file .md",
+      requiredHint: "Lengkapi kolom wajib (*) untuk membuat atau mengunduh prompt",
       requiredProgressReady: "Semua kolom wajib lengkap · Siap generate",
       missingFieldsPrefix: "Belum diisi:",
       missingLabels: {
@@ -236,7 +236,7 @@ export const TRANSLATIONS = {
         workflowSteps: [
           "1. Fill 7 required fields (~3 mins)",
           "2. Add optional details",
-          "3. Download .md prompt file",
+          "3. Download or copy prompt",
           "4. Paste into your AI tool",
         ],
         tipsTitle: "Tips for Better Prompts",
@@ -263,7 +263,7 @@ export const TRANSLATIONS = {
       reset: "Reset",
       optionalToggleOpen: "Add more detail for better prompts (optional)",
       optionalToggleClose: "Hide optional details",
-      requiredHint: "Complete all required (*) fields to download .md",
+      requiredHint: "Complete all required (*) fields to generate or download prompt",
       requiredProgressReady: "All required fields complete · Ready to generate",
       missingFieldsPrefix: "Missing:",
       missingLabels: {
