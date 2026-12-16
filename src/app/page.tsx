@@ -4,8 +4,11 @@ import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { StudentFormInput, StudentUser } from "@/types/prompt";
 import { Language } from "@/lib/i18n";
 import {
+  clearActiveTabSession,
   fetchCurrentSession,
   getStoredLanguage,
+  hasActiveTabSession,
+  markTabSessionActive,
   setStoredLanguage,
   signOutStudent,
 } from "@/lib/storage";
@@ -38,7 +41,9 @@ const emptySubscribe = () => () => {};
 function PromptStudioApp() {
   const [lang, setLang] = useState<Language>(() => getStoredLanguage());
   const [user, setUser] = useState<StudentUser | null>(null);
-  const [sessionLoaded, setSessionLoaded] = useState(false);
+  const [sessionLoaded, setSessionLoaded] = useState(
+    () => !hasActiveTabSession()
+  );
   const [justSignedOut, setJustSignedOut] = useState(false);
   const [skipAuthIntro, setSkipAuthIntro] = useState(false);
 
@@ -48,15 +53,25 @@ function PromptStudioApp() {
 
   useEffect(() => {
     let active = true;
+    if (!hasActiveTabSession()) {
+      void signOutStudent();
+      return () => {
+        active = false;
+      };
+    }
+
     fetchCurrentSession()
       .then((sessionUser) => {
-        if (active) {
-          setUser(sessionUser);
-          setSessionLoaded(true);
+        if (!active) return;
+        if (!sessionUser) {
+          clearActiveTabSession();
         }
+        setUser(sessionUser);
+        setSessionLoaded(true);
       })
       .catch(() => {
         if (active) {
+          clearActiveTabSession();
           setSessionLoaded(true);
         }
       });
@@ -71,12 +86,14 @@ function PromptStudioApp() {
   };
 
   const handleAuthenticated = (authedUser: StudentUser) => {
+    markTabSessionActive();
     setUser(authedUser);
     setJustSignedOut(false);
     setFormData(createEmptyForm());
   };
 
   const handleBackToLogin = async () => {
+    clearActiveTabSession();
     await signOutStudent();
     setUser(null);
     setJustSignedOut(true);

@@ -94,7 +94,6 @@ export async function setSessionCookie(user: StudentUser): Promise<void> {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
     secure: process.env.NODE_ENV === "production",
   });
 }

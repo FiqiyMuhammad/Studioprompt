@@ -2,9 +2,25 @@ import { StudentUser } from "@/types/prompt";
 import { Language } from "@/lib/i18n";
 
 const LANG_KEY = "revou_prompt_lang_v1";
+const TAB_SESSION_KEY = "revou_tab_session_v1";
 
 function isBrowser(): boolean {
   return typeof window !== "undefined";
+}
+
+export function hasActiveTabSession(): boolean {
+  if (!isBrowser()) return false;
+  return sessionStorage.getItem(TAB_SESSION_KEY) === "1";
+}
+
+export function markTabSessionActive(): void {
+  if (!isBrowser()) return;
+  sessionStorage.setItem(TAB_SESSION_KEY, "1");
+}
+
+export function clearActiveTabSession(): void {
+  if (!isBrowser()) return;
+  sessionStorage.removeItem(TAB_SESSION_KEY);
 }
 
 export function getStoredLanguage(): Language {
